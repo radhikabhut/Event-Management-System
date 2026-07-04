@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  # ─── MongoDB Database ───────────────────────────────────────────────────────
+  db:
+    image: mongo:6.0
+    container_name: ems-db
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - ems-network
+
+  # ─── Express API Backend ────────────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ems-backend
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      - PORT=5000
+      - NODE_ENV=production
+      - MONGO_URI=mongodb://db:27017/event-registration-system
+      - JWT_SECRET=your_super_secret_jwt_key_here
+      - JWT_REFRESH_SECRET=your_refresh_token_secret_here
+      - CLIENT_URL=http://localhost:80
+      - JWT_EXPIRES_IN=7d
+      - JWT_REFRESH_EXPIRES_IN=30d
+    depends_on:
+      - db
+    networks:
+      - ems-network
+
+  # ─── React Frontend served by Nginx ─────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        - VITE_API_BASE_URL=http://localhost:5000/api
+    container_name: ems-frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - ems-network
+
+networks:
+  ems-network:
+    driver: bridge
+
+volumes:
+  mongo-data:
+    driver: local
